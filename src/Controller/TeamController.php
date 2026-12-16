@@ -17,7 +17,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-#[Route('/api/teams', format: 'json')]
+#[Route('/api/teams')]
 class TeamController extends AbstractController
 {
     #[Route('/{id}/drivers', name: 'team_update_drivers', methods: ['PATCH'], requirements: ['id' => '\d+'])]

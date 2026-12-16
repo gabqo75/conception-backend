@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('/api/drivers', format: 'json')]
+#[Route('/api/drivers')]
 class DriverController extends AbstractController
 {
     #[Route('/starters', name: 'driver_starters', methods: ['GET'])]

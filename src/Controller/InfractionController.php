@@ -17,9 +17,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-#[Route('/api/infractions', format: 'json')]
+#[Route('/api/infractions')]
 class InfractionController extends AbstractController
 {
     #[Route('', name: 'infraction_list', methods: ['GET'])]
@@ -83,6 +84,10 @@ class InfractionController extends AbstractController
                 $infraction->setPenaltyPoints($body['penaltyPoints']);
             }
 
+            if ((isset($body['driverId']) && !is_int($body['driverId'])) || (isset($body['teamId']) && !is_int($body['teamId']))) {
+                return $this->json(['error' => 'driverId et teamId doivent être des entiers'], Response::HTTP_BAD_REQUEST);
+            }
+
             if (isset($body['driverId'])) {
                 $driver = $entityManager->getRepository(Driver::class)->find($body['driverId']);
                 if (!$driver) {
@@ -98,13 +103,8 @@ class InfractionController extends AbstractController
                 $infraction->setTeam($team);
             }
 
-            $violations = $validator->validate($infraction);
-            if (count($violations) > 0) {
-                $errors = [];
-                foreach ($violations as $violation) {
-                    $errors[] = ['field' => $violation->getPropertyPath(), 'message' => $violation->getMessage()];
-                }
-
+            $errors = $this->formatErrors($validator->validate($infraction));
+            if ($errors) {
                 return $this->json(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
             }
 
@@ -121,6 +121,16 @@ class InfractionController extends AbstractController
 
             return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private function formatErrors(ConstraintViolationListInterface $violations): array
+    {
+        $errors = [];
+        foreach ($violations as $violation) {
+            $errors[] = ['field' => $violation->getPropertyPath(), 'message' => $violation->getMessage()];
+        }
+
+        return $errors;
     }
 
     private function toArray(Infraction $infraction): array
