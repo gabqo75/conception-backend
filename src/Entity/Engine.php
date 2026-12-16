@@ -16,17 +16,11 @@ class Engine
     #[ORM\Column]
     private ?int $id = null;
 
-    // Seule la marque du moteur nous intéresse
     #[ORM\Column(length: 100)]
     #[Assert\NotBlank(message: 'La marque du moteur est obligatoire')]
     #[Assert\Length(min: 3, max: 100)]
     private ?string $brand = null;
 
-    /**
-     * Plusieurs écuries peuvent utiliser la même marque de moteur
-     *
-     * @var Collection<int, Team>
-     */
     #[ORM\OneToMany(targetEntity: Team::class, mappedBy: 'engine')]
     private Collection $teams;
 
@@ -52,9 +46,6 @@ class Engine
         return $this;
     }
 
-    /**
-     * @return Collection<int, Team>
-     */
     public function getTeams(): Collection
     {
         return $this->teams;

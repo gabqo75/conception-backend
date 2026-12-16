@@ -1,6 +1,5 @@
 <?php
 
-// strict_types : un mauvais type dans le JSON lève une TypeError (renvoyée en 400)
 declare(strict_types=1);
 
 namespace App\Controller;
@@ -22,15 +21,10 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[Route('/api/infractions', format: 'json')]
 class InfractionController extends AbstractController
 {
-    /**
-     * Liste les infractions. Filtres facultatifs dans l'URL :
-     * ?team=1 (écurie et ses pilotes), ?driver=2, ?date=2026-05-01
-     */
     #[Route('', name: 'infraction_list', methods: ['GET'])]
     public function list(Request $request, InfractionRepository $infractionRepository, LoggerInterface $logger): JsonResponse
     {
         try {
-            // On vérifie le type des filtres : un entier pour team/driver, une date pour date
             $teamId = $this->intFilter($request->query->get('team'));
             $driverId = $this->intFilter($request->query->get('driver'));
             if ($teamId === false || $driverId === false) {
@@ -55,11 +49,6 @@ class InfractionController extends AbstractController
         }
     }
 
-    /**
-     * Inflige une amende et/ou une pénalité à un pilote OU à une écurie. Réservé aux administrateurs.
-     * Corps : {"driverId": 1 | "teamId": 1, "raceName": "...", "description": "...",
-     *          "occurredAt": "2026-05-01", "fineAmount": 5000, "penaltyPoints": 3}
-     */
     #[Route('', name: 'infraction_create', methods: ['POST'])]
     #[IsGranted('ROLE_ADMIN')]
     public function create(
@@ -88,7 +77,6 @@ class InfractionController extends AbstractController
                 if (!is_int($body['fineAmount']) && !is_float($body['fineAmount'])) {
                     return $this->json(['error' => 'fineAmount doit être un nombre'], Response::HTTP_BAD_REQUEST);
                 }
-                // Stocké en DECIMAL : Doctrine le manipule sous forme de chaîne
                 $infraction->setFineAmount((string) $body['fineAmount']);
             }
             if (isset($body['penaltyPoints'])) {
@@ -120,7 +108,6 @@ class InfractionController extends AbstractController
                 return $this->json(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
             }
 
-            // persist() déclenche InfractionListener (retrait des points, suspension éventuelle)
             $entityManager->persist($infraction);
             $entityManager->flush();
 
@@ -136,9 +123,6 @@ class InfractionController extends AbstractController
         }
     }
 
-    /**
-     * null si le filtre est absent, false s'il n'est pas un entier, sinon l'entier.
-     */
     private function intFilter(mixed $value): int|false|null
     {
         if ($value === null) {

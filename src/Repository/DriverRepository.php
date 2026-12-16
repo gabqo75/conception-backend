@@ -6,9 +6,6 @@ use App\Entity\Driver;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
-/**
- * @extends ServiceEntityRepository<Driver>
- */
 class DriverRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
@@ -16,13 +13,6 @@ class DriverRepository extends ServiceEntityRepository
         parent::__construct($registry, Driver::class);
     }
 
-    /**
-     * Pilotes titulaires et non suspendus, avec leur écurie et son moteur.
-     * Le JOIN + SELECT récupère l'écurie et le moteur dans la même requête
-     * (sinon Doctrine ferait une requête de plus par pilote).
-     *
-     * @return Driver[]
-     */
     public function findActiveStartersWithTeam(): array
     {
         return $this->createQueryBuilder('d')

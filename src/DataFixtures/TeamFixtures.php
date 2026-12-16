@@ -8,9 +8,6 @@ use App\Entity\Team;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 
-/**
- * Crée les moteurs, 5 écuries et 3 pilotes par écurie (2 titulaires + 1 réserviste).
- */
 class TeamFixtures extends Fixture
 {
     public function load(ObjectManager $manager): void
@@ -23,7 +20,6 @@ class TeamFixtures extends Fixture
             $engines[$brand] = $engine;
         }
 
-        // nom de l'écurie => [marque du moteur, [prénom, nom, date de début en F1, titulaire ?]]
         $teams = [
             'Mercedes-AMG' => ['Mercedes', [
                 ['George', 'Russell', '2019-03-17', true],
@@ -64,7 +60,6 @@ class TeamFixtures extends Fixture
                 $driver->setLastName($lastName);
                 $driver->setStartedAt(new \DateTimeImmutable($startedAt));
                 $driver->setIsStarter($isStarter);
-                // addDriver() relie le pilote à l'écurie dans les deux sens
                 $team->addDriver($driver);
                 $manager->persist($driver);
             }

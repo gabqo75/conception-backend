@@ -1,7 +1,5 @@
 <?php
 
-// strict_types : si le JSON envoie "abc" là où on attend un entier ou un booléen,
-// PHP lève une TypeError au lieu de convertir la valeur en silence.
 declare(strict_types=1);
 
 namespace App\Controller;
@@ -22,11 +20,6 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[Route('/api/teams', format: 'json')]
 class TeamController extends AbstractController
 {
-    /**
-     * Modifie les pilotes d'une écurie.
-     * Corps attendu : {"drivers": [{"id": 1, "isStarter": false, "firstName": "...", ...}]}
-     * Seul "id" est obligatoire. Un pilote d'une autre écurie est transféré dans celle-ci.
-     */
     #[Route('/{id}/drivers', name: 'team_update_drivers', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function updateDrivers(
         int $id,
@@ -75,12 +68,10 @@ class TeamController extends AbstractController
                     $driver->setStartedAt($startedAt);
                 }
 
-                // Transfert : addDriver() relie le pilote à cette écurie
                 $team->addDriver($driver);
                 $updatedDrivers[] = $driver;
             }
 
-            // On valide l'écurie (3 pilotes max, 2 titulaires max) et chaque pilote modifié
             $errors = $this->formatErrors($validator->validate($team));
             foreach ($updatedDrivers as $driver) {
                 $errors = array_merge($errors, $this->formatErrors($validator->validate($driver)));
@@ -89,7 +80,6 @@ class TeamController extends AbstractController
                 return $this->json(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
             }
 
-            // Rien n'est enregistré en base avant ce flush : en cas d'erreur, aucune modification partielle
             $entityManager->flush();
 
             return $this->json([
@@ -106,7 +96,6 @@ class TeamController extends AbstractController
                 ], $team->getDrivers()->getValues()),
             ]);
         } catch (\TypeError $exception) {
-            // Une valeur du JSON n'a pas le bon type (ex. "isStarter": "oui")
             $logger->warning($exception->getMessage());
 
             return $this->json(['error' => 'Données invalides : vérifiez le type des champs'], Response::HTTP_BAD_REQUEST);
@@ -117,9 +106,6 @@ class TeamController extends AbstractController
         }
     }
 
-    /**
-     * Transforme les erreurs du validateur en tableau JSON : [{"field": ..., "message": ...}]
-     */
     private function formatErrors(ConstraintViolationListInterface $violations): array
     {
         $errors = [];

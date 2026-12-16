@@ -12,9 +12,6 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/drivers', format: 'json')]
 class DriverController extends AbstractController
 {
-    /**
-     * Liste les pilotes titulaires de la saison (hors suspendus) avec leur écurie.
-     */
     #[Route('/starters', name: 'driver_starters', methods: ['GET'])]
     public function starters(DriverRepository $driverRepository, LoggerInterface $logger): JsonResponse
     {
@@ -37,7 +34,6 @@ class DriverController extends AbstractController
 
             return $this->json($res);
         } catch (\Throwable $exception) {
-            // Le détail de l'erreur va dans les logs, jamais dans la réponse
             $logger->error($exception->getMessage());
 
             return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);

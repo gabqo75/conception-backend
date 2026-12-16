@@ -32,9 +32,6 @@ class Team
     #[Assert\NotNull(message: "L'écurie doit avoir un moteur")]
     private ?Engine $engine = null;
 
-    /**
-     * @var Collection<int, Driver>
-     */
     #[ORM\OneToMany(targetEntity: Driver::class, mappedBy: 'team')]
     #[Assert\Count(max: self::MAX_DRIVERS, maxMessage: 'Une écurie ne peut pas avoir plus de {{ limit }} pilotes.')]
     private Collection $drivers;
@@ -44,10 +41,6 @@ class Team
         $this->drivers = new ArrayCollection();
     }
 
-    /**
-     * Règle qui concerne toute l'écurie (et pas un seul champ) :
-     * on ne peut pas l'écrire avec une simple contrainte, d'où le Callback.
-     */
     #[Assert\Callback]
     public function validateStarters(ExecutionContextInterface $context): void
     {
@@ -89,9 +82,6 @@ class Team
         return $this;
     }
 
-    /**
-     * @return Collection<int, Driver>
-     */
     public function getDrivers(): Collection
     {
         return $this->drivers;
@@ -106,7 +96,4 @@ class Team
 
         return $this;
     }
-
-    // Pas de removeDriver() : un pilote ne peut pas être sans écurie,
-    // on le change d'écurie avec addDriver() sur la nouvelle écurie.
 }

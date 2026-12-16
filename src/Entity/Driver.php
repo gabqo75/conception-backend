@@ -33,12 +33,10 @@ class Driver
     #[Assert\Range(min: 0, max: self::DEFAULT_LICENSE_POINTS)]
     private int $licensePoints = self::DEFAULT_LICENSE_POINTS;
 
-    // Date à laquelle le pilote a commencé la Formule 1
     #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     #[Assert\NotNull(message: 'La date de début en F1 est obligatoire')]
     private ?\DateTimeImmutable $startedAt = null;
 
-    // true = titulaire, false = réserviste
     #[ORM\Column]
     private bool $isStarter = false;
 
@@ -46,7 +44,6 @@ class Driver
     #[Assert\Choice(choices: [self::STATUS_ACTIVE, self::STATUS_SUSPENDED])]
     private string $status = self::STATUS_ACTIVE;
 
-    // nullable: false => un pilote ne peut pas être sans écurie
     #[ORM\ManyToOne(inversedBy: 'drivers')]
     #[ORM\JoinColumn(nullable: false)]
     #[Assert\NotNull(message: 'Un pilote doit appartenir à une écurie')]
