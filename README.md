@@ -5,7 +5,8 @@ infligées aux pilotes et aux écuries lors d'une compétition de Formule 1.
 
 ## Membres du groupe
 
-- gabqo75
+- Gabriel QUÉRO
+- Thibaut MINARD
 
 ## Prérequis
 
