@@ -9,3 +9,8 @@
 
 controllers:
     resource: routing.controllers
+
+# Route de connexion : pas de contrôleur, c'est le pare-feu "login" qui la gère
+api_login:
+    path: /api/login
+    methods: [POST]
