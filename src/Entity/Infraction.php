@@ -77,6 +77,16 @@ class Infraction
                 ->atPath('penaltyPoints')
                 ->addViolation();
         }
+
+        // Un pilote ne peut pas cumuler plus de 12 points d'infraction :
+        // on ne retire jamais plus de points qu'il n'en reste sur sa licence.
+        if ($this->driver !== null && $this->penaltyPoints !== null
+            && $this->penaltyPoints > $this->driver->getLicensePoints()) {
+            $context->buildViolation('Le pilote n\'a plus que {{ points }} point(s) sur sa licence : impossible de dépasser 12 points d\'infraction.')
+                ->setParameter('{{ points }}', (string) $this->driver->getLicensePoints())
+                ->atPath('penaltyPoints')
+                ->addViolation();
+        }
     }
 
     public function getId(): ?int

@@ -120,6 +120,8 @@ Filtres facultatifs, combinables :
 - Viser **soit** un pilote (`driverId`), **soit** une écurie (`teamId`).
 - Donner une amende (`fineAmount`, en euros) **et/ou** une pénalité (`penaltyPoints`, de 1 à 12).
 - Une écurie ne peut recevoir que des amendes : les points sont retirés d'une licence de pilote.
+- Un pilote ne peut pas cumuler plus de 12 points d'infraction : une pénalité supérieure aux points
+  restants sur sa licence est refusée (`422`).
 
 À l'ajout d'une infraction, un service (`InfractionListener`) retire les points de la licence du pilote
 (sans descendre sous 0) et le passe en statut `suspendu` s'il lui reste moins de 1 point.
@@ -143,5 +145,6 @@ Les erreurs ne renvoient jamais d'informations techniques : le détail est écri
 
 - « Titulaires de la saison » : les pilotes titulaires non suspendus.
 - Un pilote a un rôle (titulaire ou réserviste) et un statut (actif ou suspendu), stockés séparément.
-- Une pénalité ne peut pas dépasser 12 points, et la licence ne descend pas sous 0.
+- « Impossible de dépasser 12 points d'infraction » : un pilote ne cumule jamais plus de 12 points
+  (la taille de sa licence). Une pénalité ne peut donc pas dépasser les points qui lui restent.
 - Un moteur est une marque (entité `Engine`) que plusieurs écuries peuvent partager.
