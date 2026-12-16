@@ -6,44 +6,47 @@ namespace App\Controller;
 
 use App\Entity\Driver;
 use App\Entity\Team;
-use App\Repository\DriverRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-#[Route('/api/teams')]
-class TeamController extends AbstractController
+class TeamController
 {
-    #[Route('/{id}/drivers', name: 'team_update_drivers', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    #[Route('/api/teams/{id}/drivers', name: 'team_update_drivers', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function updateDrivers(
-        Team $team,
-        Request $request,
         EntityManagerInterface $entityManager,
-        DriverRepository $driverRepository,
+        Request $request,
         ValidatorInterface $validator,
         LoggerInterface $logger,
-    ): JsonResponse {
+        int $id
+    ): Response {
         try {
+            $team = $entityManager->getRepository(Team::class)->find($id);
+
+            if (!$team) {
+                return new Response(json_encode(['error' => 'No team found for id ' . $id]), 404, ['Content-Type' => 'application/json']);
+            }
+
             $body = json_decode($request->getContent(), true);
+
             if (!is_array($body) || !isset($body['drivers']) || !is_array($body['drivers'])) {
-                return $this->json(['error' => 'Le corps doit contenir un tableau "drivers"'], Response::HTTP_BAD_REQUEST);
+                return new Response(json_encode(['error' => 'The body must contain a "drivers" array']), 400, ['Content-Type' => 'application/json']);
             }
 
             $updatedDrivers = [];
             foreach ($body['drivers'] as $data) {
                 if (!is_array($data) || !isset($data['id']) || !is_int($data['id'])) {
-                    return $this->json(['error' => 'Chaque pilote doit avoir un "id" entier'], Response::HTTP_BAD_REQUEST);
+                    return new Response(json_encode(['error' => 'Each driver must have an integer "id"']), 400, ['Content-Type' => 'application/json']);
                 }
 
-                $driver = $driverRepository->find($data['id']);
+                $driver = $entityManager->getRepository(Driver::class)->find($data['id']);
+
                 if (!$driver) {
-                    return $this->json(['error' => 'Pilote introuvable : ' . $data['id']], Response::HTTP_NOT_FOUND);
+                    return new Response(json_encode(['error' => 'No driver found for id ' . $data['id']]), 404, ['Content-Type' => 'application/json']);
                 }
 
                 if (isset($data['firstName'])) {
@@ -56,9 +59,9 @@ class TeamController extends AbstractController
                     $driver->setIsStarter($data['isStarter']);
                 }
                 if (isset($data['startedAt'])) {
-                    $startedAt = \DateTimeImmutable::createFromFormat('!Y-m-d', $data['startedAt']);
+                    $startedAt = \DateTime::createFromFormat('!Y-m-d', $data['startedAt']);
                     if (!$startedAt) {
-                        return $this->json(['error' => 'startedAt doit être au format AAAA-MM-JJ'], Response::HTTP_BAD_REQUEST);
+                        return new Response(json_encode(['error' => 'startedAt must use the YYYY-MM-DD format']), 400, ['Content-Type' => 'application/json']);
                     }
                     $driver->setStartedAt($startedAt);
                 }
@@ -71,16 +74,20 @@ class TeamController extends AbstractController
             foreach ($updatedDrivers as $driver) {
                 $errors = array_merge($errors, $this->formatErrors($validator->validate($driver)));
             }
+
             if ($errors) {
-                return $this->json(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
+                return new Response(json_encode(['errors' => $errors]), 422, ['Content-Type' => 'application/json']);
             }
 
             $entityManager->flush();
 
-            return $this->json([
+            $res = [
                 'id' => $team->getId(),
                 'name' => $team->getName(),
-                'drivers' => array_map(fn (Driver $driver) => [
+                'drivers' => [],
+            ];
+            foreach ($team->getDrivers() as $driver) {
+                $res['drivers'][] = [
                     'id' => $driver->getId(),
                     'firstName' => $driver->getFirstName(),
                     'lastName' => $driver->getLastName(),
@@ -88,16 +95,16 @@ class TeamController extends AbstractController
                     'status' => $driver->getStatus(),
                     'licensePoints' => $driver->getLicensePoints(),
                     'startedAt' => $driver->getStartedAt()->format('Y-m-d'),
-                ], $team->getDrivers()->getValues()),
-            ]);
+                ];
+            }
+
+            return new Response(json_encode($res), 200, ['Content-Type' => 'application/json']);
         } catch (\TypeError $exception) {
             $logger->warning($exception->getMessage());
-
-            return $this->json(['error' => 'Données invalides : vérifiez le type des champs'], Response::HTTP_BAD_REQUEST);
+            return new Response(json_encode(['error' => 'Invalid data: check the type of the fields']), 400, ['Content-Type' => 'application/json']);
         } catch (\Throwable $exception) {
             $logger->error($exception->getMessage());
-
-            return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            return new Response(json_encode(['error' => 'Something went wrong']), 500, ['Content-Type' => 'application/json']);
         }
     }
 

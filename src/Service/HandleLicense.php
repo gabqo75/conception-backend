@@ -1,21 +1,18 @@
 <?php
 
-namespace App\EventListener;
+namespace App\Service;
 
 use App\Entity\Driver;
 use App\Entity\Infraction;
-use Doctrine\Bundle\DoctrineBundle\Attribute\AsEntityListener;
-use Doctrine\ORM\Events;
 use Psr\Log\LoggerInterface;
 
-#[AsEntityListener(event: Events::prePersist, method: 'prePersist', entity: Infraction::class)]
-class InfractionListener
+class HandleLicense
 {
     public function __construct(private LoggerInterface $logger)
     {
     }
 
-    public function prePersist(Infraction $infraction): void
+    public function applyInfraction(Infraction $infraction): void
     {
         $driver = $infraction->getDriver();
         $penaltyPoints = $infraction->getPenaltyPoints();

@@ -33,9 +33,9 @@ class Driver
     #[Assert\Range(min: 0, max: self::DEFAULT_LICENSE_POINTS)]
     private int $licensePoints = self::DEFAULT_LICENSE_POINTS;
 
-    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+    #[ORM\Column(type: Types::DATE_MUTABLE)]
     #[Assert\NotNull(message: 'La date de début en F1 est obligatoire')]
-    private ?\DateTimeImmutable $startedAt = null;
+    private ?\DateTime $startedAt = null;
 
     #[ORM\Column]
     private bool $isStarter = false;
@@ -90,12 +90,12 @@ class Driver
         return $this;
     }
 
-    public function getStartedAt(): ?\DateTimeImmutable
+    public function getStartedAt(): ?\DateTime
     {
         return $this->startedAt;
     }
 
-    public function setStartedAt(\DateTimeImmutable $startedAt): static
+    public function setStartedAt(\DateTime $startedAt): static
     {
         $this->startedAt = $startedAt;
 

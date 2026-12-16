@@ -27,13 +27,13 @@ class Infraction
     #[Assert\NotBlank(message: 'La description est obligatoire')]
     private ?string $description = null;
 
-    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+    #[ORM\Column(type: Types::DATE_MUTABLE)]
     #[Assert\NotNull(message: "La date de l'infraction est obligatoire")]
-    private ?\DateTimeImmutable $occurredAt = null;
+    private ?\DateTime $occurredAt = null;
 
-    #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2, nullable: true)]
+    #[ORM\Column(nullable: true)]
     #[Assert\Positive(message: "Le montant de l'amende doit être positif")]
-    private ?string $fineAmount = null;
+    private ?float $fineAmount = null;
 
     #[ORM\Column(nullable: true)]
     #[Assert\Range(min: 1, max: self::MAX_PENALTY_POINTS)]
@@ -104,24 +104,24 @@ class Infraction
         return $this;
     }
 
-    public function getOccurredAt(): ?\DateTimeImmutable
+    public function getOccurredAt(): ?\DateTime
     {
         return $this->occurredAt;
     }
 
-    public function setOccurredAt(\DateTimeImmutable $occurredAt): static
+    public function setOccurredAt(\DateTime $occurredAt): static
     {
         $this->occurredAt = $occurredAt;
 
         return $this;
     }
 
-    public function getFineAmount(): ?string
+    public function getFineAmount(): ?float
     {
         return $this->fineAmount;
     }
 
-    public function setFineAmount(?string $fineAmount): static
+    public function setFineAmount(?float $fineAmount): static
     {
         $this->fineAmount = $fineAmount;
 

@@ -13,18 +13,21 @@ class DriverRepository extends ServiceEntityRepository
         parent::__construct($registry, Driver::class);
     }
 
-    public function findActiveStartersWithTeam(): array
+    public function getAllActiveStartersWithTeam(): array
     {
-        return $this->createQueryBuilder('d')
-            ->addSelect('t', 'e')
-            ->innerJoin('d.team', 't')
-            ->innerJoin('t.engine', 'e')
-            ->andWhere('d.isStarter = true')
-            ->andWhere('d.status = :status')
-            ->setParameter('status', Driver::STATUS_ACTIVE)
-            ->orderBy('t.name', 'ASC')
-            ->addOrderBy('d.lastName', 'ASC')
-            ->getQuery()
-            ->getResult();
+        $entityManager = $this->getEntityManager();
+
+        $query = $entityManager->createQuery(
+            'SELECT d, t, e
+            FROM App\Entity\Driver d
+            INNER JOIN d.team t
+            INNER JOIN t.engine e
+            WHERE d.isStarter = true
+            AND d.status = :status
+            ORDER BY t.name ASC, d.lastName ASC'
+        )
+            ->setParameter('status', Driver::STATUS_ACTIVE);
+
+        return $query->getResult();
     }
 }

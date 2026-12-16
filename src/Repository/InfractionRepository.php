@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Infraction;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 
 class InfractionRepository extends ServiceEntityRepository
@@ -13,30 +14,25 @@ class InfractionRepository extends ServiceEntityRepository
         parent::__construct($registry, Infraction::class);
     }
 
-    public function findByFilters(?int $teamId, ?int $driverId, ?\DateTimeImmutable $date): array
+    public function getAllInfractionsByFilters(?int $teamId, ?int $driverId, ?\DateTime $date): array
     {
-        $qb = $this->createQueryBuilder('i')
-            ->addSelect('d', 't', 'dt')
-            ->leftJoin('i.driver', 'd')
-            ->leftJoin('i.team', 't')
-            ->leftJoin('d.team', 'dt')
-            ->orderBy('i.occurredAt', 'DESC');
+        $entityManager = $this->getEntityManager();
 
-        if ($teamId !== null) {
-            $qb->andWhere('t.id = :teamId OR dt.id = :teamId')
-                ->setParameter('teamId', $teamId);
-        }
+        $query = $entityManager->createQuery(
+            'SELECT i, d, t, dt
+            FROM App\Entity\Infraction i
+            LEFT JOIN i.driver d
+            LEFT JOIN i.team t
+            LEFT JOIN d.team dt
+            WHERE (:teamId IS NULL OR t.id = :teamId OR dt.id = :teamId)
+            AND (:driverId IS NULL OR d.id = :driverId)
+            AND (:date IS NULL OR i.occurredAt = :date)
+            ORDER BY i.occurredAt DESC'
+        )
+            ->setParameter('teamId', $teamId)
+            ->setParameter('driverId', $driverId)
+            ->setParameter('date', $date, Types::DATE_MUTABLE);
 
-        if ($driverId !== null) {
-            $qb->andWhere('d.id = :driverId')
-                ->setParameter('driverId', $driverId);
-        }
-
-        if ($date !== null) {
-            $qb->andWhere('i.occurredAt = :date')
-                ->setParameter('date', $date, 'date_immutable');
-        }
-
-        return $qb->getQuery()->getResult();
+        return $query->getResult();
     }
 }

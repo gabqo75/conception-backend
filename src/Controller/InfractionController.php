@@ -7,119 +7,121 @@ namespace App\Controller;
 use App\Entity\Driver;
 use App\Entity\Infraction;
 use App\Entity\Team;
-use App\Repository\InfractionRepository;
+use App\Service\HandleLicense;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-#[Route('/api/infractions')]
-class InfractionController extends AbstractController
+class InfractionController
 {
-    #[Route('', name: 'infraction_list', methods: ['GET'])]
+    #[Route('/api/infractions', name: 'infraction_list', methods: ['GET'])]
     public function list(
-        InfractionRepository $infractionRepository,
+        EntityManagerInterface $entityManager,
         LoggerInterface $logger,
-        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?int $team = null,
-        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?int $driver = null,
-        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?string $date = null,
-    ): JsonResponse {
+        #[MapQueryParameter(validationFailedStatusCode: 400)] ?int $team = null,
+        #[MapQueryParameter(validationFailedStatusCode: 400)] ?int $driver = null,
+        #[MapQueryParameter(validationFailedStatusCode: 400)] ?string $date = null
+    ): Response {
         try {
             $occurredAt = null;
             if ($date !== null) {
-                $occurredAt = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                $occurredAt = \DateTime::createFromFormat('!Y-m-d', $date);
                 if (!$occurredAt) {
-                    return $this->json(['error' => 'Le filtre date doit être au format AAAA-MM-JJ'], Response::HTTP_BAD_REQUEST);
+                    return new Response(json_encode(['error' => 'The date filter must use the YYYY-MM-DD format']), 400, ['Content-Type' => 'application/json']);
                 }
             }
 
-            $infractions = $infractionRepository->findByFilters($team, $driver, $occurredAt);
+            $infractions = $entityManager->getRepository(Infraction::class)->getAllInfractionsByFilters($team, $driver, $occurredAt);
 
-            return $this->json(array_map(fn (Infraction $infraction) => $this->toArray($infraction), $infractions));
+            $res = [];
+            foreach ($infractions as $infraction) {
+                $res[] = $this->toArray($infraction);
+            }
+
+            return new Response(json_encode($res), 200, ['Content-Type' => 'application/json']);
         } catch (\Throwable $exception) {
             $logger->error($exception->getMessage());
-
-            return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            return new Response(json_encode(['error' => 'Something went wrong']), 500, ['Content-Type' => 'application/json']);
         }
     }
 
-    #[Route('', name: 'infraction_create', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[Route('/api/infractions', name: 'infraction_create', methods: ['POST'])]
     public function create(
-        Request $request,
         EntityManagerInterface $entityManager,
+        Request $request,
         ValidatorInterface $validator,
-        LoggerInterface $logger,
-    ): JsonResponse {
+        HandleLicense $handleLicense,
+        LoggerInterface $logger
+    ): Response {
         try {
             $body = json_decode($request->getContent(), true);
+
             if (!is_array($body)) {
-                return $this->json(['error' => 'Le corps de la requête doit être un objet JSON'], Response::HTTP_BAD_REQUEST);
+                return new Response(json_encode(['error' => 'The body must be a JSON object']), 400, ['Content-Type' => 'application/json']);
+            }
+
+            $occurredAt = \DateTime::createFromFormat('!Y-m-d', (string) ($body['occurredAt'] ?? ''));
+            if (!$occurredAt) {
+                return new Response(json_encode(['error' => 'occurredAt must use the YYYY-MM-DD format']), 400, ['Content-Type' => 'application/json']);
+            }
+
+            if ((isset($body['driverId']) && !is_int($body['driverId'])) || (isset($body['teamId']) && !is_int($body['teamId']))) {
+                return new Response(json_encode(['error' => 'driverId and teamId must be integers']), 400, ['Content-Type' => 'application/json']);
             }
 
             $infraction = new Infraction();
             $infraction->setRaceName($body['raceName'] ?? '');
             $infraction->setDescription($body['description'] ?? '');
-
-            $occurredAt = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($body['occurredAt'] ?? ''));
-            if (!$occurredAt) {
-                return $this->json(['error' => 'occurredAt doit être au format AAAA-MM-JJ'], Response::HTTP_BAD_REQUEST);
-            }
             $infraction->setOccurredAt($occurredAt);
 
             if (isset($body['fineAmount'])) {
-                if (!is_int($body['fineAmount']) && !is_float($body['fineAmount'])) {
-                    return $this->json(['error' => 'fineAmount doit être un nombre'], Response::HTTP_BAD_REQUEST);
-                }
-                $infraction->setFineAmount((string) $body['fineAmount']);
+                $infraction->setFineAmount($body['fineAmount']);
             }
             if (isset($body['penaltyPoints'])) {
                 $infraction->setPenaltyPoints($body['penaltyPoints']);
             }
 
-            if ((isset($body['driverId']) && !is_int($body['driverId'])) || (isset($body['teamId']) && !is_int($body['teamId']))) {
-                return $this->json(['error' => 'driverId et teamId doivent être des entiers'], Response::HTTP_BAD_REQUEST);
-            }
-
             if (isset($body['driverId'])) {
                 $driver = $entityManager->getRepository(Driver::class)->find($body['driverId']);
+
                 if (!$driver) {
-                    return $this->json(['error' => 'Pilote introuvable'], Response::HTTP_NOT_FOUND);
+                    return new Response(json_encode(['error' => 'No driver found for id ' . $body['driverId']]), 404, ['Content-Type' => 'application/json']);
                 }
+
                 $infraction->setDriver($driver);
             }
             if (isset($body['teamId'])) {
                 $team = $entityManager->getRepository(Team::class)->find($body['teamId']);
+
                 if (!$team) {
-                    return $this->json(['error' => 'Écurie introuvable'], Response::HTTP_NOT_FOUND);
+                    return new Response(json_encode(['error' => 'No team found for id ' . $body['teamId']]), 404, ['Content-Type' => 'application/json']);
                 }
+
                 $infraction->setTeam($team);
             }
 
             $errors = $this->formatErrors($validator->validate($infraction));
             if ($errors) {
-                return $this->json(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
+                return new Response(json_encode(['errors' => $errors]), 422, ['Content-Type' => 'application/json']);
             }
+
+            $handleLicense->applyInfraction($infraction);
 
             $entityManager->persist($infraction);
             $entityManager->flush();
 
-            return $this->json($this->toArray($infraction), Response::HTTP_CREATED);
+            return new Response(json_encode($this->toArray($infraction)), 201, ['Content-Type' => 'application/json']);
         } catch (\TypeError $exception) {
             $logger->warning($exception->getMessage());
-
-            return $this->json(['error' => 'Données invalides : vérifiez le type des champs'], Response::HTTP_BAD_REQUEST);
+            return new Response(json_encode(['error' => 'Invalid data: check the type of the fields']), 400, ['Content-Type' => 'application/json']);
         } catch (\Throwable $exception) {
             $logger->error($exception->getMessage());
-
-            return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            return new Response(json_encode(['error' => 'Something went wrong']), 500, ['Content-Type' => 'application/json']);
         }
     }
 
@@ -143,7 +145,7 @@ class InfractionController extends AbstractController
             'raceName' => $infraction->getRaceName(),
             'description' => $infraction->getDescription(),
             'occurredAt' => $infraction->getOccurredAt()->format('Y-m-d'),
-            'fineAmount' => $infraction->getFineAmount() !== null ? (float) $infraction->getFineAmount() : null,
+            'fineAmount' => $infraction->getFineAmount(),
             'penaltyPoints' => $infraction->getPenaltyPoints(),
             'driver' => $driver ? [
                 'id' => $driver->getId(),

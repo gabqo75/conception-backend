@@ -2,22 +2,24 @@
 
 namespace App\Controller;
 
-use App\Repository\DriverRepository;
+use App\Entity\Driver;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('/api/drivers')]
-class DriverController extends AbstractController
+class DriverController
 {
-    #[Route('/starters', name: 'driver_starters', methods: ['GET'])]
-    public function starters(DriverRepository $driverRepository, LoggerInterface $logger): JsonResponse
-    {
+    #[Route('/api/drivers/starters', name: 'driver_starters', methods: ['GET'])]
+    public function starters(
+        EntityManagerInterface $entityManager,
+        LoggerInterface $logger
+    ): Response {
         try {
+            $drivers = $entityManager->getRepository(Driver::class)->getAllActiveStartersWithTeam();
+
             $res = [];
-            foreach ($driverRepository->findActiveStartersWithTeam() as $driver) {
+            foreach ($drivers as $driver) {
                 $res[] = [
                     'id' => $driver->getId(),
                     'firstName' => $driver->getFirstName(),
@@ -32,11 +34,10 @@ class DriverController extends AbstractController
                 ];
             }
 
-            return $this->json($res);
+            return new Response(json_encode($res), 200, ['Content-Type' => 'application/json']);
         } catch (\Throwable $exception) {
             $logger->error($exception->getMessage());
-
-            return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            return new Response(json_encode(['error' => 'Something went wrong']), 500, ['Content-Type' => 'application/json']);
         }
     }
 }

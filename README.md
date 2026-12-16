@@ -124,7 +124,7 @@ Filtres facultatifs, combinables :
 - Un pilote ne peut pas cumuler plus de 12 points d'infraction : une pénalité supérieure aux points
   restants sur sa licence est refusée (`422`).
 
-À l'ajout d'une infraction, un service (`InfractionListener`) retire les points de la licence du pilote
+À l'ajout d'une infraction, le service `HandleLicense` (`src/Service`) retire les points de la licence du pilote
 (sans descendre sous 0) et le passe en statut `suspendu` s'il lui reste moins de 1 point.
 
 ## Codes HTTP
