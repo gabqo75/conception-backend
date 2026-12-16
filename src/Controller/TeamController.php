@@ -22,7 +22,7 @@ class TeamController extends AbstractController
 {
     #[Route('/{id}/drivers', name: 'team_update_drivers', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function updateDrivers(
-        int $id,
+        Team $team,
         Request $request,
         EntityManagerInterface $entityManager,
         DriverRepository $driverRepository,
@@ -30,11 +30,6 @@ class TeamController extends AbstractController
         LoggerInterface $logger,
     ): JsonResponse {
         try {
-            $team = $entityManager->getRepository(Team::class)->find($id);
-            if (!$team) {
-                return $this->json(['error' => 'Écurie introuvable'], Response::HTTP_NOT_FOUND);
-            }
-
             $body = json_decode($request->getContent(), true);
             if (!is_array($body) || !isset($body['drivers']) || !is_array($body['drivers'])) {
                 return $this->json(['error' => 'Le corps doit contenir un tableau "drivers"'], Response::HTTP_BAD_REQUEST);

@@ -14,6 +14,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -22,24 +23,23 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 class InfractionController extends AbstractController
 {
     #[Route('', name: 'infraction_list', methods: ['GET'])]
-    public function list(Request $request, InfractionRepository $infractionRepository, LoggerInterface $logger): JsonResponse
-    {
+    public function list(
+        InfractionRepository $infractionRepository,
+        LoggerInterface $logger,
+        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?int $team = null,
+        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?int $driver = null,
+        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?string $date = null,
+    ): JsonResponse {
         try {
-            $teamId = $this->intFilter($request->query->get('team'));
-            $driverId = $this->intFilter($request->query->get('driver'));
-            if ($teamId === false || $driverId === false) {
-                return $this->json(['error' => 'Les filtres team et driver doivent être des entiers'], Response::HTTP_BAD_REQUEST);
-            }
-
-            $date = null;
-            if ($request->query->has('date')) {
-                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $request->query->get('date'));
-                if (!$date) {
+            $occurredAt = null;
+            if ($date !== null) {
+                $occurredAt = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                if (!$occurredAt) {
                     return $this->json(['error' => 'Le filtre date doit être au format AAAA-MM-JJ'], Response::HTTP_BAD_REQUEST);
                 }
             }
 
-            $infractions = $infractionRepository->findByFilters($teamId, $driverId, $date);
+            $infractions = $infractionRepository->findByFilters($team, $driver, $occurredAt);
 
             return $this->json(array_map(fn (Infraction $infraction) => $this->toArray($infraction), $infractions));
         } catch (\Throwable $exception) {
@@ -121,15 +121,6 @@ class InfractionController extends AbstractController
 
             return $this->json(['error' => 'Une erreur est survenue'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
-    }
-
-    private function intFilter(mixed $value): int|false|null
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        return filter_var($value, FILTER_VALIDATE_INT);
     }
 
     private function toArray(Infraction $infraction): array
